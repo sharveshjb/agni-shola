@@ -1,0 +1,282 @@
+{
+  "method": "Six ticks from the same sampled checkpoint state, with paired cell and rollout random draws",
+  "delta_sign": "Head attack minus planner. Containment delta is null until both policies contain.",
+  "benchmarks": [
+    {
+      "scenario_id": "BLIND01",
+      "cutoff_step": 18,
+      "steps": [
+        {
+          "tick": 19,
+          "metrics": {
+            "baseline_containment_time_min": null,
+            "burned_delta_ha": 0,
+            "containment_delta_min": null,
+            "containment_pct": 0,
+            "containment_time_min": null,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 272.6640625,
+            "head_attack_containment_time_min": null,
+            "head_attack_resource_units": 0,
+            "hectares_burned_protected": 272.6640625,
+            "hectares_burned_uncontrolled": 272.6640625,
+            "hectares_saved": 0,
+            "resource_consumption_pct": 0,
+            "resource_delta_units": 0,
+            "retardant_used_units": 0,
+            "spread_reduction_pct": 0,
+            "total_travel_distance_m": 4594.11279296875
+          }
+        },
+        {
+          "tick": 20,
+          "metrics": {
+            "hectares_burned_protected": 334.32812,
+            "hectares_burned_uncontrolled": 334.32812,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 9129.647,
+            "resource_consumption_pct": 0,
+            "retardant_used_units": 0,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 334.32812,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 0,
+            "resource_delta_units": 0
+          }
+        },
+        {
+          "tick": 21,
+          "metrics": {
+            "hectares_burned_protected": 380.75,
+            "hectares_burned_uncontrolled": 380.75,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 13550.967,
+            "resource_consumption_pct": 0,
+            "retardant_used_units": 0,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 380.75,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 2,
+            "resource_delta_units": 2
+          }
+        },
+        {
+          "tick": 22,
+          "metrics": {
+            "hectares_burned_protected": 417.7422,
+            "hectares_burned_uncontrolled": 417.7422,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 17372.287,
+            "resource_consumption_pct": 0,
+            "retardant_used_units": 0,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 417.7422,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 4,
+            "resource_delta_units": 4
+          }
+        },
+        {
+          "tick": 23,
+          "metrics": {
+            "hectares_burned_protected": 447.98438,
+            "hectares_burned_uncontrolled": 447.98438,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 21159.295,
+            "resource_consumption_pct": 9.216102,
+            "retardant_used_units": 7,
+            "firebreaks_cut_count": 1,
+            "head_attack_burned_ha": 447.98438,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 14,
+            "resource_delta_units": 6
+          }
+        },
+        {
+          "tick": 24,
+          "metrics": {
+            "hectares_burned_protected": 472.77344,
+            "hectares_burned_uncontrolled": 472.78906,
+            "hectares_saved": 0.015625,
+            "containment_pct": 0.0033048564,
+            "spread_reduction_pct": 0.0033048564,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 22914.93,
+            "resource_consumption_pct": 25.550848,
+            "retardant_used_units": 19,
+            "firebreaks_cut_count": 4,
+            "head_attack_burned_ha": 472.78906,
+            "burned_delta_ha": 0.015625,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 30,
+            "resource_delta_units": 7
+          }
+        }
+      ]
+    },
+    {
+      "scenario_id": "BLIND02",
+      "cutoff_step": 18,
+      "steps": [
+        {
+          "tick": 19,
+          "metrics": {
+            "baseline_containment_time_min": null,
+            "burned_delta_ha": 0,
+            "containment_delta_min": null,
+            "containment_pct": 0,
+            "containment_time_min": null,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 286.765625,
+            "head_attack_containment_time_min": null,
+            "head_attack_resource_units": 0,
+            "hectares_burned_protected": 286.765625,
+            "hectares_burned_uncontrolled": 286.765625,
+            "hectares_saved": 0,
+            "resource_consumption_pct": 0,
+            "resource_delta_units": 0,
+            "retardant_used_units": 0,
+            "spread_reduction_pct": 0,
+            "total_travel_distance_m": 4476.95556640625
+          }
+        },
+        {
+          "tick": 20,
+          "metrics": {
+            "hectares_burned_protected": 347.5703,
+            "hectares_burned_uncontrolled": 347.5703,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 8688.225,
+            "resource_consumption_pct": 0,
+            "retardant_used_units": 0,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 347.5703,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 0,
+            "resource_delta_units": 0
+          }
+        },
+        {
+          "tick": 21,
+          "metrics": {
+            "hectares_burned_protected": 395.22656,
+            "hectares_burned_uncontrolled": 395.22656,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 13016.652,
+            "resource_consumption_pct": 0,
+            "retardant_used_units": 0,
+            "firebreaks_cut_count": 0,
+            "head_attack_burned_ha": 395.22656,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 2,
+            "resource_delta_units": 2
+          }
+        },
+        {
+          "tick": 22,
+          "metrics": {
+            "hectares_burned_protected": 432.83594,
+            "hectares_burned_uncontrolled": 432.83594,
+            "hectares_saved": 0,
+            "containment_pct": 0,
+            "spread_reduction_pct": 0,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 17445.08,
+            "resource_consumption_pct": 7.0974574,
+            "retardant_used_units": 2,
+            "firebreaks_cut_count": 1,
+            "head_attack_burned_ha": 432.83594,
+            "burned_delta_ha": 0,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 4,
+            "resource_delta_units": 1
+          }
+        },
+        {
+          "tick": 23,
+          "metrics": {
+            "hectares_burned_protected": 462.9297,
+            "hectares_burned_uncontrolled": 462.9453,
+            "hectares_saved": 0.015625,
+            "containment_pct": 0.0033751286,
+            "spread_reduction_pct": 0.0033751286,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 20983.559,
+            "resource_consumption_pct": 11.716102,
+            "retardant_used_units": 7,
+            "firebreaks_cut_count": 2,
+            "head_attack_burned_ha": 462.9453,
+            "burned_delta_ha": 0.015625,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 9,
+            "resource_delta_units": 0
+          }
+        },
+        {
+          "tick": 24,
+          "metrics": {
+            "hectares_burned_protected": 488.52344,
+            "hectares_burned_uncontrolled": 488.53906,
+            "hectares_saved": 0.015625,
+            "containment_pct": 0.0031983112,
+            "spread_reduction_pct": 0.0031983112,
+            "containment_time_min": null,
+            "baseline_containment_time_min": null,
+            "total_travel_distance_m": 23446.299,
+            "resource_consumption_pct": 22.605932,
+            "retardant_used_units": 15,
+            "firebreaks_cut_count": 4,
+            "head_attack_burned_ha": 488.53906,
+            "burned_delta_ha": 0.015625,
+            "head_attack_containment_time_min": null,
+            "containment_delta_min": null,
+            "head_attack_resource_units": 25,
+            "resource_delta_units": 6
+          }
+        }
+      ]
+    }
+  ]
+}

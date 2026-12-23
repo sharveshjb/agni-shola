@@ -84,15 +84,8 @@ pub const TRAINED_BIAS: f32 = 0.038619;
 
 pub fn embedded_validation_metrics() -> ModelValidationMetrics {
     ModelValidationMetrics {
-        model_type: "L2-LogisticRegression (8-feature Nilgiris Ignition/Spread)".to_string(),
-        train_samples: 1638,
-        val_samples: 410,
-        auroc: 0.744,
-        accuracy: 0.7098,
-        precision: 0.7044,
-        recall: 0.9856,
-        f1_score: 0.8216,
-        brier_score: 0.1905,
+        model_type: "Runtime 8-feature propensity, validation unavailable".to_string(),
+        ..Default::default()
     }
 }
 
@@ -223,15 +216,36 @@ impl PropensityEngine {
     }
 
     pub fn validation_metrics(&self) -> ModelValidationMetrics {
-        let val_path = self
-            .model_path
-            .parent()
-            .unwrap_or_else(|| Path::new("assets/models"))
-            .join("validation_metrics.json");
-        std::fs::read_to_string(val_path)
-            .ok()
-            .and_then(|s| serde_json::from_str::<ModelValidationMetrics>(&s).ok())
-            .unwrap_or_else(embedded_validation_metrics)
+        // Accept metrics only for the exact fallback coefficients and feature schema.
+        if self.session.is_none() {
+            let path = self
+                .model_path
+                .parent()
+                .unwrap_or_else(|| Path::new("assets/models"))
+                .join("runtime8_weights.json");
+            if let Some(metrics) = std::fs::read_to_string(path)
+                .ok()
+                .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                .filter(|v| v["schema"] == "runtime8_v1")
+                .filter(|v| {
+                    let weights = v["weights"].as_array();
+                    weights.is_some_and(|w| {
+                        w.len() == FEATURE_COUNT
+                            && w.iter().zip(TRAINED_WEIGHTS).all(|(a, b)| {
+                                a.as_f64().is_some_and(|x| (x as f32 - b).abs() < 1e-7)
+                            })
+                    }) && v["bias"]
+                        .as_f64()
+                        .is_some_and(|x| (x as f32 - TRAINED_BIAS).abs() < 1e-7)
+                })
+                .and_then(|v| {
+                    serde_json::from_value::<ModelValidationMetrics>(v["metrics"].clone()).ok()
+                })
+            {
+                return metrics;
+            }
+        }
+        embedded_validation_metrics()
     }
 
     pub fn active_source(&self) -> PropensitySource {
@@ -469,7 +483,10 @@ mod tests {
                 if c == 2 {
                     assert!((-1.0..=1.0).contains(&v));
                 } else {
-                    assert!((0.0..=1.0).contains(&v), "feature [{r},{c}]={v} out of range");
+                    assert!(
+                        (0.0..=1.0).contains(&v),
+                        "feature [{r},{c}]={v} out of range"
+                    );
                 }
             }
         }
@@ -485,10 +502,22 @@ mod tests {
             cell_size_m: 50.0,
             crs: SUBTILE_CRS.to_string(),
             cells: vec![
-                GridCell { fuel_type: FuelClass::Water, ..Default::default() },
-                GridCell { fuel_type: FuelClass::Shola, ..Default::default() },
-                GridCell { fuel_type: FuelClass::Grassland, ..Default::default() },
-                GridCell { fuel_type: FuelClass::Lantana, ..Default::default() },
+                GridCell {
+                    fuel_type: FuelClass::Water,
+                    ..Default::default()
+                },
+                GridCell {
+                    fuel_type: FuelClass::Shola,
+                    ..Default::default()
+                },
+                GridCell {
+                    fuel_type: FuelClass::Grassland,
+                    ..Default::default()
+                },
+                GridCell {
+                    fuel_type: FuelClass::Lantana,
+                    ..Default::default()
+                },
             ],
         };
         let mat = build_feature_matrix(&grid, &WeatherState::default());
@@ -498,7 +527,10 @@ mod tests {
         assert_eq!(res.scores.len(), 4);
         assert_eq!(res.scores[0], 0.0); // Water
         assert!(res.scores[3] > res.scores[1]); // Lantana > Shola
-        assert!(res.scores.iter().all(|s| s.is_finite() && (0.0..=1.0).contains(s)));
+        assert!(res
+            .scores
+            .iter()
+            .all(|s| s.is_finite() && (0.0..=1.0).contains(s)));
     }
 
     #[test]
@@ -512,11 +544,19 @@ mod tests {
 
         assert_eq!(active_frames, COMPLETE_FRAMES_PER_WINDOW);
         assert_eq!(quiet_frames, COMPLETE_FRAMES_PER_WINDOW);
-        assert!(active_ratio >= CRACKLE_RATIO_THRESHOLD, "active_ratio={active_ratio}");
-        assert!(quiet_ratio < CRACKLE_RATIO_THRESHOLD, "quiet_ratio={quiet_ratio}");
+        assert!(
+            active_ratio >= CRACKLE_RATIO_THRESHOLD,
+            "active_ratio={active_ratio}"
+        );
+        assert!(
+            quiet_ratio < CRACKLE_RATIO_THRESHOLD,
+            "quiet_ratio={quiet_ratio}"
+        );
 
-        let (trig_yes, _) = detector.evaluate_m_of_n(&[0.2, active_ratio, 0.3, active_ratio, active_ratio]);
-        let (trig_no, _) = detector.evaluate_m_of_n(&[0.2, active_ratio, 0.3, quiet_ratio, active_ratio]);
+        let (trig_yes, _) =
+            detector.evaluate_m_of_n(&[0.2, active_ratio, 0.3, active_ratio, active_ratio]);
+        let (trig_no, _) =
+            detector.evaluate_m_of_n(&[0.2, active_ratio, 0.3, quiet_ratio, active_ratio]);
         assert!(trig_yes);
         assert!(!trig_no);
     }

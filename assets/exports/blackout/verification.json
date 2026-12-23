@@ -1,0 +1,82 @@
+{
+  "inputs": {
+    "calibration_truth.csv": {
+      "rows": 20480,
+      "sha256": "d6ccedcd99a9d577ab28815f525c2b76e8b33e245b547e0841b0cf4e962279bb"
+    },
+    "checkpoints.csv": {
+      "rows": 15,
+      "sha256": "f8ef54080c2f21d9468458f132d33abce7e59674d47ad207ac9b9322904ed25f"
+    },
+    "scenario_catalog.csv": {
+      "rows": 3,
+      "sha256": "ceb6ba12ab3cbfba0d42adbcd42f639ad13c63a0116aabd6130502ea87558220"
+    },
+    "sensor_sources.csv": {
+      "rows": 4,
+      "sha256": "5ce850897cd70f2ab9de442cf5dcddc0c51ff7f36a09b4115d894fea9e1ee042"
+    },
+    "thermal_packets.csv": {
+      "rows": 60533,
+      "sha256": "4c4a67fdb0f2db5d075b08ecdb8763b0f6345ed33ac698e7fec41c2d880c12eb",
+      "measurement_after_arrival": 0
+    },
+    "weather_packets.csv": {
+      "rows": 4087,
+      "sha256": "9f1838e23519628a80bd5afcc666c65b6cb91456f24749487586c200d8219ae6",
+      "measurement_after_arrival": 0
+    },
+    "core_reference/historical_transitions.csv": {
+      "rows": 12120,
+      "sha256": "9c8c8b4d5ca235af1099355c8ef4bc445d0ba82a0de7e0ed57225cf1b8f49bc6"
+    },
+    "core_reference/resources.csv": {
+      "rows": 6,
+      "sha256": "f00113db1044f3da4be69c5f46c47fc7546e4b60a3e4a359f9e4963f82ab4f40"
+    },
+    "core_reference/terrain.csv": {
+      "rows": 4186,
+      "sha256": "4889980d84f3fab85d767e0bb92e26f45be499653088d2063d48bccb8e918d85"
+    },
+    "core_reference/weather.csv": {
+      "rows": 1571,
+      "sha256": "f530ce0cc74ad35bbcc60657995822359c696119e888494f313d2b6dcf105214"
+    }
+  },
+  "forecasts": {
+    "BLIND01": {
+      "rows": 20480,
+      "checkpoints": [
+        18,
+        30,
+        42,
+        54,
+        66
+      ],
+      "confirmed_by_rule": 42
+    },
+    "BLIND02": {
+      "rows": 20480,
+      "checkpoints": [
+        18,
+        30,
+        42,
+        54,
+        66
+      ],
+      "confirmed_by_rule": 51
+    },
+    "CAL01": {
+      "rows": 20480,
+      "checkpoints": [
+        18,
+        30,
+        42,
+        54,
+        66
+      ],
+      "confirmed_by_rule": 49
+    }
+  },
+  "official_archive_compared": false
+}

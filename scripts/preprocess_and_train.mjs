@@ -518,6 +518,7 @@ function trainAndValidateModel(terrainGrid, fuel, histFires) {
   };
 
   const weightsPayload = {
+    schema: "runtime8_v1",
     weights: Array.from(weights).map((w) => Number(w.toFixed(6))),
     bias: Number(bias.toFixed(6)),
     metrics,
@@ -525,11 +526,11 @@ function trainAndValidateModel(terrainGrid, fuel, histFires) {
 
   fs.mkdirSync(MODELS_DIR, { recursive: true });
   fs.writeFileSync(
-    path.join(MODELS_DIR, "validation_metrics.json"),
+    path.join(MODELS_DIR, "runtime8_validation_metrics.json"),
     JSON.stringify(metrics, null, 2) + "\n"
   );
   fs.writeFileSync(
-    path.join(MODELS_DIR, "propensity_weights.json"),
+    path.join(MODELS_DIR, "runtime8_weights.json"),
     JSON.stringify(weightsPayload, null, 2) + "\n"
   );
 

@@ -81,7 +81,9 @@ impl NilgirisTerrainSource {
             return Ok((grid, report));
         }
 
-        tracing::warn!("Core dataset files not found; generating 64x64 synthetic Nilgiris backdrop");
+        tracing::warn!(
+            "Core dataset files not found; generating 64x64 synthetic Nilgiris backdrop"
+        );
         let grid = generate_nilgiris_terrain();
         let report = DataQualityReport {
             dataset_source: "synthetic_fallback".to_string(),
@@ -212,7 +214,11 @@ pub fn preprocess_core_datasets(datasets_dir: &Path) -> Option<(TerrainGrid, Dat
                         }
                     }
                 }
-                cleaned[i] = if cnt > 0 { sum / cnt as f32 } else { global_mean };
+                cleaned[i] = if cnt > 0 {
+                    sum / cnt as f32
+                } else {
+                    global_mean
+                };
             }
         }
     }
@@ -272,11 +278,16 @@ pub fn preprocess_core_datasets(datasets_dir: &Path) -> Option<(TerrainGrid, Dat
     }
 
     // Count integrated weather & historical records.
-    let weather_records_integrated = std::fs::read_to_string(datasets_dir.join("live_weather.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-        .and_then(|v| v.get("regions").and_then(|r| r.as_object()).map(|o| o.len()))
-        .unwrap_or(0);
+    let weather_records_integrated =
+        std::fs::read_to_string(datasets_dir.join("live_weather.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| {
+                v.get("regions")
+                    .and_then(|r| r.as_object())
+                    .map(|o| o.len())
+            })
+            .unwrap_or(0);
 
     let historical_seasons_integrated =
         std::fs::read_to_string(datasets_dir.join("historical_fires.json"))
@@ -449,8 +460,7 @@ pub fn generate_nilgiris_terrain() -> TerrainGrid {
             }
 
             // Shola patches nestled in sheltered valley folds
-            let shola_patch =
-                ((nx * 9.0 + 0.4).sin() * (ny * 11.0 - 0.3).cos()) > 0.12;
+            let shola_patch = ((nx * 9.0 + 0.4).sin() * (ny * 11.0 - 0.3).cos()) > 0.12;
             if (valley_dist < 0.085 && z > 1420.0 && shola_patch)
                 || (((nx - 0.32).powi(2) + (ny - 0.36).powi(2)) < 0.006)
                 || (((nx - 0.62).powi(2) + (ny - 0.44).powi(2)) < 0.007)
@@ -544,7 +554,6 @@ pub fn generate_nilgiris_terrain() -> TerrainGrid {
 }
 
 fn finalize_terrain_grid(elev: Vec<f32>, mut fuel: Vec<FuelClass>) -> TerrainGrid {
-
     // 5. Compute fast BFS distance transforms to Road and Settlement.
     let dist_road_m = compute_distance_m(&fuel, |f| f == FuelClass::Road);
     let dist_settlement_m = compute_distance_m(&fuel, |f| f == FuelClass::Settlement);
@@ -674,7 +683,9 @@ pub fn load_scenarios(dir: impl AsRef<Path>) -> Vec<ScenarioMeta> {
                     .and_then(|raw| serde_json::from_str::<ScenarioMeta>(&raw).ok())
                 {
                     Some(meta) => scenarios.push(meta),
-                    None => tracing::warn!(path = %path.display(), "Skipping invalid scenario JSON"),
+                    None => {
+                        tracing::warn!(path = %path.display(), "Skipping invalid scenario JSON")
+                    }
                 }
             }
         }
@@ -869,12 +880,17 @@ impl LocalStore {
             .map_err(|e| CoreError::Storage(e.to_string()))?;
         let mut count = 0usize;
         for d in deltas {
-            let json = serde_json::to_string(d)
-                .map_err(|e| CoreError::Serialization(e.to_string()))?;
+            let json =
+                serde_json::to_string(d).map_err(|e| CoreError::Serialization(e.to_string()))?;
             tx.execute(
                 "INSERT INTO tactical_deltas (sim_tick, lamport_ts, node_id, payload_json)
                  VALUES (?1, ?2, ?3, ?4)",
-                params![d.sim_tick as i64, d.lamport_ts as i64, d.node_id as i64, json],
+                params![
+                    d.sim_tick as i64,
+                    d.lamport_ts as i64,
+                    d.node_id as i64,
+                    json
+                ],
             )
             .map_err(|e| CoreError::Storage(e.to_string()))?;
             count += 1;
@@ -920,8 +936,14 @@ mod tests {
         assert!(grid.cells.iter().any(|c| c.fuel_type == FuelClass::Lantana));
         assert!(grid.cells.iter().any(|c| c.fuel_type == FuelClass::Water));
         assert!(grid.cells.iter().any(|c| c.fuel_type == FuelClass::Road));
-        assert!(grid.cells.iter().any(|c| c.fuel_type == FuelClass::Settlement));
-        assert!(grid.cells.iter().all(|c| c.elevation_m.is_finite() && c.slope_rad.is_finite()));
+        assert!(grid
+            .cells
+            .iter()
+            .any(|c| c.fuel_type == FuelClass::Settlement));
+        assert!(grid
+            .cells
+            .iter()
+            .all(|c| c.elevation_m.is_finite() && c.slope_rad.is_finite()));
     }
 
     #[test]
@@ -932,7 +954,11 @@ mod tests {
                 sim_tick: 12,
                 lamport_ts: 4,
                 node_id: 2,
-                action: TacticalAction::Ignite { x: 10, y: 20, intensity: 0.9 },
+                action: TacticalAction::Ignite {
+                    x: 10,
+                    y: 20,
+                    intensity: 0.9,
+                },
             },
             TacticalDelta {
                 sim_tick: 5,

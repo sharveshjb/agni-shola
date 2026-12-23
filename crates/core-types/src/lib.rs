@@ -415,9 +415,18 @@ pub struct AcousticTrigger {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TacticalAction {
-    Ignite { x: u16, y: u16, intensity: f32 },
-    CutFireline { x: u16, y: u16 },
-    SetFog { enabled: bool },
+    Ignite {
+        x: u16,
+        y: u16,
+        intensity: f32,
+    },
+    CutFireline {
+        x: u16,
+        y: u16,
+    },
+    SetFog {
+        enabled: bool,
+    },
     WeatherUpdate {
         wind_speed_kmh: f32,
         wind_dir_deg: f32,
@@ -462,6 +471,12 @@ pub struct MetricsDto {
     pub resource_consumption_pct: f32,
     pub retardant_used_units: f32,
     pub firebreaks_cut_count: usize,
+    pub head_attack_burned_ha: f32,
+    pub burned_delta_ha: f32,
+    pub head_attack_containment_time_min: Option<f32>,
+    pub containment_delta_min: Option<f32>,
+    pub head_attack_resource_units: f32,
+    pub resource_delta_units: f32,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

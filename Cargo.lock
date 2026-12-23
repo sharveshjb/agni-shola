@@ -10,6 +10,7 @@ dependencies = [
  "ndarray",
  "ort",
  "rustfft",
+ "serde_json",
  "tracing",
 ]
 

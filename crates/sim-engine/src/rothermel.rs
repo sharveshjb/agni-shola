@@ -447,12 +447,7 @@ pub fn evaluate_cell(
 /// Converts physical rate of spread `ros_m_min` into a per-tick (`dt_min`) cell-to-cell
 /// probabilistic transition chance across `cell_size_m * dist_factor`.
 #[inline]
-pub fn ros_to_spread_prob(
-    ros_m_min: f32,
-    cell_size_m: f32,
-    dt_min: f32,
-    dist_factor: f32,
-) -> f32 {
+pub fn ros_to_spread_prob(ros_m_min: f32, cell_size_m: f32, dt_min: f32, dist_factor: f32) -> f32 {
     if ros_m_min <= 0.0 || !ros_m_min.is_finite() {
         return 0.0;
     }

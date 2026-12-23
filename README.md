@@ -1,5 +1,7 @@
 # AGNI-SHOLA
 
+For the current PS 01 Blackout workflow, see [Blackout compliance and verification](docs/BLACKOUT_COMPLIANCE.md). It describes the forecast export, dispatch replay, paired baseline, and remaining limitations.
+
 Offline-capable wildfire simulation and decision-support prototype for Ooty Hacks 2026 Mission 01, **The Fireline**, with a documented dataset pipeline for the **The Blackout** bonus mission.
 
 > **Synthetic benchmark/demo only.** Outputs are not calibrated, do not establish safe operational decisions, and must not be used for real firefighting or life-safety decisions.
@@ -95,6 +97,7 @@ See [DISCLOSURES.md](DISCLOSURES.md) for assumptions, data/model limitations, de
 
 ## Known limitations
 
-- Blackout does not yet drive the containment planner: forecasts are exported and scored, but the simulator's unit routing does not consume them.
-- The PS1 five-feature ignition model is still not wired into the runtime propensity path.
-- `plan/` is design history, not a status report.
+- Blackout checkpoint forecasts drive dispatch replay. Forecasts remain fixed for up to six simulation steps and must be refreshed by selecting another checkpoint.
+- The PS1 five-feature ignition model remains separate from the eight-feature runtime spread propensity. Its metrics do not validate runtime inference.
+- The simulation and dispatch policies are synthetic benchmarks without field calibration. See the compliance document for details.
+- `plan/` is design history.

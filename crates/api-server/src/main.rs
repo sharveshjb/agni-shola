@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use ai_engine::PropensityEngine;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path as AxumPath, State};
+use axum::extract::{Path as AxumPath, Query, State};
 use axum::http::{header, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -44,6 +44,76 @@ struct AppState {
     data_quality: Arc<DataQualityReport>,
     validation_metrics: Arc<ModelValidationMetrics>,
     active_scenario: Arc<Mutex<String>>,
+    blackout: Arc<blackout::BlackoutResult>,
+    blackout_selection: Arc<Mutex<(String, u32)>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BlackoutSelection {
+    scenario_id: String,
+    cutoff_step: u32,
+    #[serde(default)]
+    head: bool,
+}
+
+async fn preview_blackout(
+    State(state): State<AppState>,
+    Query(q): Query<BlackoutSelection>,
+) -> Response {
+    let (forecast, _, _) =
+        match blackout::dispatch_input(&state.blackout, &q.scenario_id, q.cutoff_step) {
+            Ok(v) => v,
+            Err(e) => return json_err(StatusCode::BAD_REQUEST, e),
+        };
+    let guard = match state.engine.lock() {
+        Ok(g) => g,
+        Err(_) => {
+            return json_err(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "simulation lock unavailable",
+            )
+        }
+    };
+    let routes: Vec<_> = guard
+        .preview_dispatch(&forecast, q.head)
+        .into_iter()
+        .map(|r| serde_json::json!({"unit_id": r.unit_id, "target": r.target, "route": r.route}))
+        .collect();
+    Json(serde_json::json!({"scenario_id": q.scenario_id, "cutoff_step": q.cutoff_step, "head_attack": q.head, "routes": routes})).into_response()
+}
+
+async fn select_blackout(
+    State(state): State<AppState>,
+    Json(q): Json<BlackoutSelection>,
+) -> Response {
+    let (forecast, weather, ignition) =
+        match blackout::dispatch_input(&state.blackout, &q.scenario_id, q.cutoff_step) {
+            Ok(v) => v,
+            Err(e) => return json_err(StatusCode::BAD_REQUEST, e),
+        };
+    state.running.store(false, Ordering::Relaxed);
+    let engine = Arc::clone(&state.engine);
+    let result = tokio::task::spawn_blocking(move || {
+        let mut g = engine
+            .lock()
+            .map_err(|_| "simulation lock unavailable".to_string())?;
+        g.set_replay_ignition(ignition)?;
+        g.set_dispatch_forecast(forecast)?;
+        g.set_weather(weather);
+        Ok::<_, String>(g.step_tick())
+    })
+    .await;
+    match result {
+        Ok(Ok(frame)) => {
+            if let Ok(mut selected) = state.blackout_selection.lock() {
+                *selected = (q.scenario_id.clone(), q.cutoff_step);
+            }
+            broadcast_frame(&state.tx_frames, &frame);
+            Json(serde_json::json!({"scenario_id": q.scenario_id, "cutoff_step": q.cutoff_step, "weather": weather, "frame": frame})).into_response()
+        }
+        Ok(Err(e)) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e),
+        Err(e) => json_err(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -192,12 +262,7 @@ async fn serve_map_asset(axum::extract::Path(file): axum::extract::Path<String>)
             } else {
                 "application/octet-stream"
             };
-            (
-                StatusCode::OK,
-                [(header::CONTENT_TYPE, mime)],
-                bytes,
-            )
-                .into_response()
+            (StatusCode::OK, [(header::CONTENT_TYPE, mime)], bytes).into_response()
         }
         Err(_) => json_err(StatusCode::NOT_FOUND, "map asset not found"),
     }
@@ -224,36 +289,50 @@ async fn get_fires_history() -> Response {
     serve_dataset_json("historical_fires.json").await
 }
 
-async fn get_blackout_report() -> Response {
-    match blackout::evaluate(std::path::Path::new("assets/datasets/ps1_blackout")) {
-        Ok(mut report) => {
-            // Per-cell probabilities are served by /api/blackout/predictions.csv; keep the report small.
-            for sc in &mut report.scenarios {
-                for cp in &mut sc.checkpoints {
-                    cp.predictions.clear();
-                }
-            }
-            Json(report).into_response()
+async fn get_blackout_report(State(state): State<AppState>) -> Response {
+    let mut report = (*state.blackout).clone();
+    // Per-cell probabilities are served by /api/blackout/predictions.csv; keep the report small.
+    for sc in &mut report.scenarios {
+        for cp in &mut sc.checkpoints {
+            cp.predictions.clear();
         }
-        Err(err) => json_err(StatusCode::INTERNAL_SERVER_ERROR, err),
     }
+    Json(report).into_response()
 }
 
-async fn get_blackout_predictions() -> Response {
-    match blackout::evaluate(std::path::Path::new("assets/datasets/ps1_blackout")) {
-        Ok(report) => {
-            let mut csv = String::from("scenario_id,cutoff_step,cutoff_minute,cell_id,active_probability,cumulative_affected_probability,cumulative_affected_30m_probability,cumulative_affected_60m_probability,new_spread_30m_probability,new_spread_60m_probability\n");
-            for scenario in report.scenarios.iter().filter(|s| s.split == "blind") {
-                for checkpoint in &scenario.checkpoints {
-                    for p in &checkpoint.predictions {
-                        csv.push_str(&format!("{},{},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6}\n", scenario.scenario_id, checkpoint.cutoff_step, checkpoint.cutoff_minute, p.cell_id, p.active_probability, p.cumulative_affected_probability, p.cumulative_affected_30m_probability, p.cumulative_affected_60m_probability, p.new_spread_30m_probability, p.new_spread_60m_probability));
-                    }
-                }
+async fn get_blackout_predictions(State(state): State<AppState>) -> Response {
+    let report = &state.blackout;
+    let mut csv = String::from("scenario_id,cutoff_step,cutoff_minute,cell_id,active_probability,cumulative_affected_probability,cumulative_affected_30m_probability,cumulative_affected_60m_probability,new_spread_30m_probability,new_spread_60m_probability\n");
+    for scenario in report.scenarios.iter().filter(|s| s.split == "blind") {
+        for checkpoint in &scenario.checkpoints {
+            for p in &checkpoint.predictions {
+                csv.push_str(&format!(
+                    "{},{},{},{},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6}\n",
+                    scenario.scenario_id,
+                    checkpoint.cutoff_step,
+                    checkpoint.cutoff_minute,
+                    p.cell_id,
+                    p.active_probability,
+                    p.cumulative_affected_probability,
+                    p.cumulative_affected_30m_probability,
+                    p.cumulative_affected_60m_probability,
+                    p.new_spread_30m_probability,
+                    p.new_spread_60m_probability
+                ));
             }
-            ([(header::CONTENT_TYPE, "text/csv; charset=utf-8"), (header::CONTENT_DISPOSITION, "attachment; filename=blackout_blind_predictions.csv")], csv).into_response()
         }
-        Err(err) => json_err(StatusCode::INTERNAL_SERVER_ERROR, err),
     }
+    (
+        [
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=blackout_blind_predictions.csv",
+            ),
+        ],
+        csv,
+    )
+        .into_response()
 }
 
 async fn get_health(State(state): State<AppState>) -> Response {
@@ -322,24 +401,28 @@ async fn get_scenarios(State(state): State<AppState>) -> Response {
     Json((*state.scenarios).clone()).into_response()
 }
 
-async fn post_scenario(
-    State(state): State<AppState>,
-    AxumPath(id): AxumPath<String>,
-) -> Response {
+async fn post_scenario(State(state): State<AppState>, AxumPath(id): AxumPath<String>) -> Response {
     let Some(scenario) = state.scenarios.iter().find(|s| s.id == id).cloned() else {
-        return json_err(
-            StatusCode::NOT_FOUND,
-            format!("unknown scenario id: {id}"),
-        );
+        return json_err(StatusCode::NOT_FOUND, format!("unknown scenario id: {id}"));
     };
 
     let engine = Arc::clone(&state.engine);
     let scen_clone = scenario.clone();
+    let selected = state
+        .blackout_selection
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_else(|_| ("CAL01".into(), 18));
+    let blackout_report = Arc::clone(&state.blackout);
     let result = tokio::task::spawn_blocking(move || {
         let mut guard = engine
             .lock()
             .map_err(|_| "simulation state lock unavailable".to_string())?;
         guard.load_scenario(&scen_clone);
+        let (forecast, _, ignition) =
+            blackout::dispatch_input(&blackout_report, &selected.0, selected.1)?;
+        guard.set_replay_ignition(ignition)?;
+        guard.set_dispatch_forecast(forecast)?;
         let frame = guard.step_tick();
         let propensity = guard.propensity_scores().to_vec();
         let source = guard.propensity_source();
@@ -382,10 +465,7 @@ async fn post_scenario(
     }
 }
 
-async fn post_ignite(
-    State(state): State<AppState>,
-    Json(req): Json<IgniteRequest>,
-) -> Response {
+async fn post_ignite(State(state): State<AppState>, Json(req): Json<IgniteRequest>) -> Response {
     if req.x >= GRID_W || req.y >= GRID_H {
         return json_err(
             StatusCode::BAD_REQUEST,
@@ -423,10 +503,7 @@ async fn post_ignite(
     .into_response()
 }
 
-async fn post_env(
-    State(state): State<AppState>,
-    Json(weather): Json<WeatherState>,
-) -> Response {
+async fn post_env(State(state): State<AppState>, Json(weather): Json<WeatherState>) -> Response {
     let clean = weather.sanitized();
     let (source, tick) = match state.engine.lock() {
         Ok(mut guard) => {
@@ -456,10 +533,17 @@ async fn post_env(
     .into_response()
 }
 
-async fn post_fog(
-    State(state): State<AppState>,
-    Json(fog): Json<FogModeConfig>,
-) -> Response {
+async fn get_env(State(state): State<AppState>) -> Response {
+    match state.engine.lock() {
+        Ok(g) => Json(g.weather()).into_response(),
+        Err(_) => json_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "simulation lock unavailable",
+        ),
+    }
+}
+
+async fn post_fog(State(state): State<AppState>, Json(fog): Json<FogModeConfig>) -> Response {
     let clean = fog.sanitized();
     let tick = match state.engine.lock() {
         Ok(mut guard) => {
@@ -486,10 +570,7 @@ async fn post_fog(
     .into_response()
 }
 
-async fn post_control(
-    State(state): State<AppState>,
-    Json(req): Json<ControlRequest>,
-) -> Response {
+async fn post_control(State(state): State<AppState>, Json(req): Json<ControlRequest>) -> Response {
     match req.action.to_ascii_lowercase().as_str() {
         "play" | "resume" | "start" => {
             state.running.store(true, Ordering::Relaxed);
@@ -548,6 +629,12 @@ async fn post_control(
         "reset" => {
             let engine = Arc::clone(&state.engine);
             let scenarios = Arc::clone(&state.scenarios);
+            let report = Arc::clone(&state.blackout);
+            let selection = state
+                .blackout_selection
+                .lock()
+                .map(|s| s.clone())
+                .unwrap_or_else(|_| ("CAL01".into(), 18));
             let active_id = state
                 .active_scenario
                 .lock()
@@ -562,6 +649,11 @@ async fn post_control(
                 } else {
                     guard.reset();
                 }
+                let (forecast, weather, ignition) =
+                    blackout::dispatch_input(&report, &selection.0, selection.1)?;
+                guard.set_replay_ignition(ignition)?;
+                guard.set_dispatch_forecast(forecast)?;
+                guard.set_weather(weather);
                 Ok::<_, String>(guard.step_tick())
             })
             .await;
@@ -630,10 +722,7 @@ async fn post_sync_merge(
     .into_response()
 }
 
-async fn ws_stream(
-    ws: WebSocketUpgrade,
-    State(state): State<AppState>,
-) -> Response {
+async fn ws_stream(ws: WebSocketUpgrade, State(state): State<AppState>) -> Response {
     let rx = state.tx_frames.subscribe();
     ws.on_upgrade(move |socket| handle_socket(socket, rx))
 }
@@ -737,11 +826,28 @@ fn spawn_sim_loop(state: AppState) {
 
 #[tokio::main]
 async fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("--export-blackout") {
+        let output = args
+            .get(2)
+            .map(String::as_str)
+            .unwrap_or("assets/exports/blackout");
+        if let Err(err) = blackout::export(
+            std::path::Path::new("assets/datasets/ps1_blackout"),
+            std::path::Path::new(output),
+        ) {
+            eprintln!("Blackout export failed: {err}");
+            std::process::exit(1);
+        }
+        println!("Blackout predictions exported to {output}");
+        return;
+    }
     tracing_subscriber::fmt()
         .with_max_level(tracing::Level::INFO)
         .init();
 
-    let (terrain, data_quality) = match NilgirisTerrainSource::default().load_terrain_with_report() {
+    let (terrain, data_quality) = match NilgirisTerrainSource::default().load_terrain_with_report()
+    {
         Ok(res) => res,
         Err(err) => {
             tracing::error!(%err, "failed to load terrain");
@@ -755,6 +861,13 @@ async fn main() {
     let validation_metrics = Arc::new(propensity_engine.validation_metrics());
 
     let scenarios = Arc::new(load_scenarios("assets/scenarios"));
+    let blackout = match blackout::evaluate(std::path::Path::new("assets/datasets/ps1_blackout")) {
+        Ok(report) => Arc::new(report),
+        Err(err) => {
+            tracing::error!(%err, "Blackout forecasts could not be loaded");
+            std::process::exit(1);
+        }
+    };
     let mut sim_engine = SimEngine::new(terrain, propensity_engine);
     let initial_scenario = scenarios
         .iter()
@@ -767,6 +880,16 @@ async fn main() {
     } else {
         "baseline".to_string()
     };
+
+    let (forecast, weather, ignition) = blackout::dispatch_input(&blackout, "CAL01", 18)
+        .expect("CAL01 checkpoint 18 must be available");
+    sim_engine
+        .set_replay_ignition(ignition)
+        .expect("valid replay ignition");
+    sim_engine
+        .set_dispatch_forecast(forecast)
+        .expect("valid Blackout forecast");
+    sim_engine.set_weather(weather);
 
     let initial_frame = sim_engine.step_tick();
     let source = sim_engine.propensity_source();
@@ -792,13 +915,15 @@ async fn main() {
         engine: Arc::new(Mutex::new(sim_engine)),
         store,
         scenarios,
-        running: Arc::new(AtomicBool::new(true)),
+        running: Arc::new(AtomicBool::new(false)),
         step_notify: Arc::new(Notify::new()),
         tx_frames,
         terrain_dto,
         data_quality: Arc::new(data_quality),
         validation_metrics,
         active_scenario: Arc::new(Mutex::new(initial_id)),
+        blackout,
+        blackout_selection: Arc::new(Mutex::new(("CAL01".into(), 18))),
     };
 
     spawn_sim_loop(state.clone());
@@ -815,14 +940,19 @@ async fn main() {
         .route("/api/scenarios", get(get_scenarios))
         .route("/api/scenario/{id}", post(post_scenario))
         .route("/api/ignite", post(post_ignite))
-        .route("/api/env", post(post_env))
+        .route("/api/env", get(get_env).post(post_env))
         .route("/api/fog", post(post_fog))
         .route("/api/control", post(post_control))
         .route("/api/sync/merge", post(post_sync_merge))
         .route("/api/weather/live", get(get_live_weather))
         .route("/api/fires/history", get(get_fires_history))
         .route("/api/blackout/report", get(get_blackout_report))
-        .route("/api/blackout/predictions.csv", get(get_blackout_predictions))
+        .route("/api/blackout/dispatch", post(select_blackout))
+        .route("/api/blackout/dispatch-preview", get(preview_blackout))
+        .route(
+            "/api/blackout/predictions.csv",
+            get(get_blackout_predictions),
+        )
         .route("/maps/{file}", get(serve_map_asset))
         .route("/ws/stream", get(ws_stream))
         .fallback(get(serve_static))

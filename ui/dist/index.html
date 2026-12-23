@@ -652,6 +652,20 @@
         <button class="btn full" id="btnCompare">Compare uncontrolled vs. fireline</button>
       </section>
 
+      <section class="panel">
+        <div class="panel-title"><span>Blackout forecast replay</span><span>PS 01</span></div>
+        <div class="btn-row">
+          <select id="blackoutScenario" aria-label="Blackout scenario"><option>CAL01</option><option>BLIND01</option><option>BLIND02</option></select>
+          <select id="blackoutStep" aria-label="Checkpoint"><option>18</option><option>30</option><option>42</option><option>54</option><option>66</option></select>
+        </div>
+        <button class="btn full" id="btnBlackout">Load checkpoint and reset</button>
+        <div class="wx-row"><span>Dispatch input</span><span class="wx-val" id="blackoutStatus">CAL01 · step 18</span></div>
+        <div class="wx-row"><span>Head attack area</span><span class="wx-val" id="headArea">--</span></div>
+        <div class="wx-row"><span>Area saved vs head</span><span class="wx-val" id="headDelta">--</span></div>
+        <div class="wx-row"><span>Capacity saved vs head</span><span class="wx-val" id="headResources">--</span></div>
+        <small>Checkpoint forecasts stay fixed until another checkpoint is loaded.</small>
+      </section>
+
       <!-- Weather & Moisture -->
       <section class="panel">
         <div class="panel-title"><span>Weather &amp; moisture</span><span>1 min step</span></div>
@@ -692,10 +706,10 @@
           <div class="control-head"><span>Fine fuel moisture</span><span class="val" id="valMoisture">0.197</span></div>
           <div class="meter-bar"><div class="meter-fill" id="moistureFill"></div></div>
         </div>
-        <button class="btn full live-wx" id="btnLiveWeather">Apply live weather</button>
+        <button class="btn full live-wx" id="btnLiveWeather">Apply cached weather</button>
         <div class="live-wx-meta" id="liveWxMeta">
           <div class="wx-row"><span>VPD</span><span class="wx-val" id="valLiveVpd">-- kPa</span></div>
-          <div class="wx-row"><span>Observed</span><span class="wx-val" id="valLiveTime">Not applied</span></div>
+          <div class="wx-row"><span>Cached observation</span><span class="wx-val" id="valLiveTime">Not applied</span></div>
         </div>
       </section>
 
@@ -888,7 +902,7 @@
     alerts: [],
     ripples: [],
     compareMode: false,
-    playing: true,
+    playing: false,
     activeScenario: "baseline",
     propensitySource: "PureRustFallback",
     fog: {
@@ -1413,7 +1427,7 @@
     // Bottom HUD metrics
     const haProt = met.hectares_burned_protected ?? ((state.burning.size + state.burned.size) * HA_PER_CELL);
     const haUnctrl = met.hectares_burned_uncontrolled ?? ((state.unctrlBurning.size + state.unctrlBurned.size) * HA_PER_CELL);
-    const haSaved = met.hectares_saved ?? Math.max(0, haUnctrl - haProt);
+    const haSaved = met.hectares_saved ?? (haUnctrl - haProt);
     const contain = met.containment_pct ?? 0;
     const budgetUsed = tel.fireline_budget_used_min ?? 0;
     const budgetMax = tel.fireline_budget_total_min ?? 40.0;
@@ -1426,6 +1440,9 @@
     document.getElementById("mContainTime").textContent = met.containment_time_min != null ? `${Math.round(met.containment_time_min)} m` : "Active";
     document.getElementById("mTravelDist").textContent = `${Math.round(met.total_travel_distance_m ?? 0).toLocaleString()} m`;
     document.getElementById("mResources").textContent = `${Math.round(met.resource_consumption_pct ?? 0)}%`;
+    document.getElementById("headArea").textContent = `${Number(met.head_attack_burned_ha ?? 0).toFixed(1)} ha`;
+    document.getElementById("headDelta").textContent = `${Number(met.burned_delta_ha ?? 0).toFixed(1)} ha`;
+    document.getElementById("headResources").textContent = Number(met.resource_delta_units ?? 0).toFixed(0);
     document.getElementById("mBudget").textContent = `${Number(budgetUsed).toFixed(1)} / ${Number(budgetMax).toFixed(0)}`;
     document.getElementById("mTick").textContent = `${tick} (${Math.round(simTimeMin)}m)`;
 
@@ -1607,12 +1624,28 @@
     document.getElementById("splitLabels").classList.toggle("active", state.compareMode);
   };
 
+  document.getElementById("btnBlackout").onclick = async () => {
+    const scenario_id = document.getElementById("blackoutScenario").value;
+    const cutoff_step = Number(document.getElementById("blackoutStep").value);
+    const status = document.getElementById("blackoutStatus");
+    status.textContent = "Loading";
+    const result = await postJson("/api/blackout/dispatch", { scenario_id, cutoff_step });
+    if (!result) { status.textContent = "Load failed"; return; }
+    status.textContent = `${scenario_id} · step ${cutoff_step}`;
+    state.playing = false;
+    document.getElementById("simStateLabel").textContent = "PAUSED";
+    state.agentTrails.clear();
+    Object.assign(state.weather, result.weather);
+    syncControlsFromState();
+    applyTickFrame(result.frame);
+  };
+
   async function applyLiveWeather() {
     const btn = document.getElementById("btnLiveWeather");
     const vpdEl = document.getElementById("valLiveVpd");
     const timeEl = document.getElementById("valLiveTime");
     const prevLabel = btn.textContent;
-    btn.textContent = "Loading Live Weather...";
+    btn.textContent = "Loading cached weather...";
     btn.disabled = true;
     try {
       const res = await fetch("/api/weather/live");
@@ -1627,7 +1660,7 @@
       const tempC = Number(reg.temperature_2m);
       const rhPct = Number(reg.relative_humidity_2m);
       const vpd = Number(reg.vapor_pressure_deficit);
-      const obsTime = reg.observation_time || data.fetched_at_utc || "live";
+      const obsTime = `${reg.observation_time || "unknown observation"} · cached ${data.fetched_at_utc || "unknown time"}`;
 
       if (Number.isFinite(windKmh)) state.weather.wind_speed_kmh = Math.max(0, Math.min(80, windKmh));
       if (Number.isFinite(windDir)) state.weather.wind_dir_deg = ((Math.round(windDir) % 360) + 360) % 360;
@@ -1822,6 +1855,13 @@
   });
 
   bindScenarioButtons();
+  fetch("/api/env").then(r => r.json()).then(weather => {
+    Object.assign(state.weather, weather);
+    syncControlsFromState();
+  }).catch(() => {});
+  fetch("/api/weather/live").then(r => r.json()).then(data => {
+    document.getElementById("valLiveTime").textContent = `Cached ${data.fetched_at_utc || "unknown time"}`;
+  }).catch(() => {});
   syncControlsFromState();
   loadTerrain();
   loadScenarios();
